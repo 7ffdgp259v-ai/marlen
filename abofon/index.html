@@ -166,7 +166,7 @@ h1 b{font-weight:700}
 </style>
 <div class="wrap" id="repView" hidden>
   <div class="bar"><button class="icon" data-back="home" aria-label="Назад">←</button><h2>Отчёт</h2></div>
-  <div class="mnav"><button class="icon" id="mPrev" aria-label="Предыдущий месяц">‹</button><b id="mName"></b><button class="icon" id="mNext" aria-label="Следующий месяц">›</button></div>
+  <div class="mnav"><button class="icon" id="mPrev" aria-label="Предыдущий месяц">‹</button><b id="repMon"></b><button class="icon" id="mNext" aria-label="Следующий месяц">›</button></div>
   <div id="rep"></div>
 </div>
 
@@ -189,7 +189,7 @@ h1 b{font-weight:700}
 .lbl{font-size:.88em;color:var(--mute);margin:14px 0 6px;display:block}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:44px;padding:0 14px;border-radius:22px;background:var(--card);border:2px solid var(--line);font-size:15px}
-.chip[aria-pressed=true]{border-color:var(--acc);background:var(--sel)}
+.chip[aria-pressed=true]{border-color:var(--sky);background:var(--sky);color:#0a2540;font-weight:700}
 .hearts .chip{font-size:24px;padding:0 10px;min-width:52px}
 .fld{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--fld);padding:0 12px;font-size:16px}
 textarea.fld{height:140px;padding:10px 12px;font-size:14px}
@@ -221,6 +221,15 @@ textarea.fld{height:140px;padding:10px 12px;font-size:14px}
 .exp{display:grid;grid-template-columns:minmax(0,1fr) 96px 56px 44px;gap:6px;margin-top:8px}
 .exp .fld{padding:0 8px}
 .cur{height:48px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:700}
+.edtw{margin-top:8px;border:1px solid var(--line);border-radius:12px}
+.edt{border-collapse:collapse}
+.edt th,.edt td{border:1px solid var(--line);padding:0;white-space:nowrap}
+.edt td.c{padding:0 10px;color:var(--mute);font-size:14px}
+.ein{width:120px;height:44px;border:0;background:transparent;padding:0 8px;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ein:focus{background:var(--sel);outline:0}
+.ein.wi{width:185px}.ein.wm{width:150px}
+.eh{font-weight:700;color:var(--mute);font-size:15px}
+select.ein{width:160px}
 .logo{max-height:60px;max-width:160px;background:#fff;border-radius:8px;padding:4px;display:block;margin-top:6px}
 </style>
 
@@ -309,7 +318,10 @@ textarea.fld{height:140px;padding:10px 12px;font-size:14px}
 <div class="sheet" id="expSheet" role="dialog" aria-modal="true" aria-labelledby="eTitle">
   <div class="panel">
     <div class="ph"><h3 id="eTitle">Накладная A4</h3><button class="x" data-close aria-label="Закрыть">✕</button></div>
-    <label class="check"><input type="checkbox" id="showPrice"> Показать цены продажи и итог</label>
+    <span class="lbl">Колонки в накладной (нажмите, чтобы добавить или убрать)</span>
+    <div class="chips" id="eCols"></div>
+    <label class="lbl" for="eTotal">Итого по колонке</label>
+    <select class="fld" id="eTotal"></select>
     <div class="list">
       <button id="expXlsx"><i>📗</i><div>Excel файл (.xlsx)<span>С рамками, готов к печати на A4</span></div></button>
       <button id="expPdf"><i>📄</i><div>PDF<span>Для отправки и печати</span></div></button>
@@ -317,6 +329,11 @@ textarea.fld{height:140px;padding:10px 12px;font-size:14px}
       <button id="expCopy"><i>📋</i><div>Скопировать таблицу<span>Вставить в Excel или Google Sheets</span></div></button>
     </div>
     <div class="hint" id="expHint"></div>
+    <span class="lbl">✏️ Исправить накладную вручную</span>
+    <input class="fld" id="eHead" autocomplete="off" aria-label="Заголовок">
+    <div class="row2" style="margin-top:8px"><input class="fld" id="eSub" autocomplete="off" aria-label="Дата"><input class="fld" id="eComp" autocomplete="off" aria-label="Фирма"></div>
+    <div class="scroll edtw"><table class="edt" id="eTbl"></table></div>
+    <div class="hint">Нажмите на любую ячейку и исправьте. Изменения сохраняются и в самом документе.</div>
     <span class="lbl">Как выглядит лист</span>
     <div class="prev"><canvas id="a4" width="1240" height="1754"></canvas></div>
   </div>
@@ -361,6 +378,7 @@ textarea.fld{height:140px;padding:10px 12px;font-size:14px}
     <span class="lbl">Дополнительные колонки</span>
     <div id="fieldsList"></div>
     <div class="addrow"><input class="fld" id="newField" placeholder="Например: Комментарий"><button class="btn" id="addField">Добавить</button></div>
+    <div class="hint">В накладную колонка попадёт, если включить её в «⬇️ A4» → «Колонки в накладной».</div>
     <span class="lbl">Память</span>
     <div class="mrow" id="memList"></div>
     <div class="addrow"><input class="fld" id="newMem" placeholder="например 2TB"><button class="btn" id="addMem">Добавить</button></div>
@@ -376,7 +394,7 @@ textarea.fld{height:140px;padding:10px 12px;font-size:14px}
 const COLORS=[["⚫","Чёрный"],["🤍","Белый"],["🩶","Серый"],["💙","Синий"],["🩵","Голубой"],["💛","Золотой"],["🧡","Оранжевый"],["🤎","Коричневый"],["🩷","Розовый"],["💜","Фиолетовый"],["💚","Зелёный"],["❤️","Красный"]];
 const ST=[["sklad","📦","На складе"],["road","🚚","В пути"],["got","📥","Получен"],["sold","✅","Продан"]];
 const MON=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
-const DEF={company:"",logo:"",akb:"АКБ",fields:[],mems:["128","256","512","1TB"],rate:"",theme:"dark",big:false,showPrice:false};
+const DEF={company:"",logo:"",akb:"АКБ",fields:[],mems:["128","256","512","1TB"],rate:"",theme:"dark",big:false};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cname=h=>(COLORS.find(c=>c[0]===h)||[,""])[1];
@@ -851,7 +869,7 @@ function monthStats(k){const sold=rows.filter(r=>r.status==="sold"&&r.soldAt&&ym
   sold.forEach(r=>{rev+=num(r.sell);const p=profit(r);if(p==null)unk++;else pr+=p});
   return {added:rows.filter(r=>ym(r.created)===k),sold,rev,pr,unk,exp:docs.filter(d=>ym(d.created)===k).reduce((a,d)=>a+expUSD(d),0)}}
 function renderRep(){
-  const k=repM,y=Math.floor(k/12),mo=k%12;$("mName").textContent=MON[mo]+" "+y;
+  const k=repM,y=Math.floor(k/12),mo=k%12;$("repMon").textContent=MON[mo]+" "+y;
   const s=monthStats(k),dsum=rows.reduce((a,r)=>a+debt(r),0);
   const grp=l=>{const g={};l.forEach(r=>{const n=(r.model||"без модели")+" "+(r.mem||"");g[n]=(g[n]||0)+1});return Object.entries(g).sort((a,b)=>b[1]-a[1]).slice(0,8)};
   const top=grp(s.sold.length?s.sold:s.added),hist=[];for(let i=5;i>=0;i--){const kk=k-i,st=monthStats(kk);hist.push([MON[kk%12].slice(0,3),st.pr,st.sold.length])}
@@ -869,11 +887,20 @@ $("mPrev").addEventListener("click",()=>{repM--;renderRep()});$("mNext").addEven
 
 /* ---------- A4 / export ---------- */
 const W=1240,H=1754,M=80,TOP=360,RH=40,BOT=300,PER=Math.floor((H-TOP-BOT)/RH);
-function cols(){const fs=S.fields||[];
-  const c=[{k:"n",t:"№",w:64},{k:"model",t:"Модель",w:230},{k:"mem",t:"Память",w:110},{k:"imei",t:"IMEI",w:290},{k:"akb",t:S.akb||"АКБ",w:100},{k:"color",t:"Цвет",w:90},...fs.map(f=>({k:"x:"+f.id,t:f.name,w:150}))];
-  if(S.showPrice)c.push({k:"sell",t:"Цена $",w:130});
+function allCols(){return [{k:"model",t:"Модель",w:230},{k:"mem",t:"Память",w:110},{k:"imei",t:"IMEI",w:290},{k:"imei2",t:"IMEI2",w:290},{k:"akb",t:S.akb||"АКБ",w:100},{k:"color",t:"Цвет",w:90},
+  {k:"status",t:"Статус",w:170},{k:"buy",t:"Покупка ₩",w:170},{k:"sell",t:"Продажа $",w:150},{k:"buyer",t:"Покупатель",w:200},...(S.fields||[]).map(f=>({k:"x:"+f.id,t:f.name,w:160}))]}
+const fieldName=k=>((S.fields||[]).find(f=>"x:"+f.id===k)||{}).name||"";
+function docSel(){if(Array.isArray(S.docCols))return S.docCols;return ["model","mem","imei","akb","color",...(S.fields||[]).filter(f=>/цена|price|narx/i.test(f.name)).map(f=>"x:"+f.id)]}
+function cols(){const sel=docSel(),T=S.colTitles||{};
+  const c=[{k:"n",t:"№",w:64},...allCols().filter(x=>sel.includes(x.k))];c.forEach(x=>{if(T[x.k])x.t=T[x.k]});
   const sum=c.reduce((a,b)=>a+b.w,0),sc=(W-2*M)/sum;c.forEach(x=>x.w*=sc);return c}
-const cellV=(c,r,i)=>c.k==="n"?i+1:c.k.startsWith("x:")?(r.extra||{})[c.k.slice(2)]||"":c.k==="sell"?(num(r.sell)?"$"+num(r.sell):""):r[c.k]??"";
+const rawV=(k,r)=>k.startsWith("x:")?(r.extra||{})[k.slice(2)]||"":r[k]??"";
+const cellV=(c,r,i)=>c.k==="n"?i+1:c.k==="status"?stOf(r)[2]:c.k==="sell"?(num(r.sell)?"$"+num(r.sell):""):c.k==="buy"?(num(r.buy)?num(r.buy).toLocaleString("ru-RU"):""):rawV(c.k,r);
+const numOf=v=>{const n=parseFloat(String(v??"").replace(/[^\d.,-]/g,"").replace(",","."));return isFinite(n)?n:0};
+function totalKey(){const sel=docSel();if(S.totalCol!==undefined)return sel.includes(S.totalCol)?S.totalCol:"";
+  return sel.find(k=>k.startsWith("x:")&&/цена|price|narx/i.test(fieldName(k)))||(sel.includes("sell")?"sell":"")}
+function totalTxt(){const k=totalKey();if(!k)return "";const t=docRows(cur).reduce((a,r)=>a+numOf(rawV(k,r)),0);return k==="sell"?usd(t):(Math.round(t*100)/100).toLocaleString("ru-RU")}
+const docTitle=d=>d.title||"Накладная "+noStr(d),docSub=d=>d.sub||"от "+d.name;
 function fit(ctx,s,w){s=String(s??"");if(ctx.measureText(s).width<=w)return s;while(s&&ctx.measureText(s+"…").width>w)s=s.slice(0,-1);return s+"…"}
 function drawPage(cv,p){
   const d=docOf(cur),rs=docRows(cur),pages=Math.max(1,Math.ceil(rs.length/PER)),ctx=cv.getContext("2d"),C=cols();
@@ -881,8 +908,8 @@ function drawPage(cv,p){
   ctx.textBaseline="alphabetic";ctx.textAlign="left";ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);ctx.fillStyle="#0a2540";ctx.fillRect(0,0,W,14);
   let lx=M,ty=110;if(logoImg&&logoImg.complete&&logoImg.naturalWidth){const r=logoImg.naturalWidth/logoImg.naturalHeight;
     if(r>2){const lh=Math.min(90,440/r);ctx.drawImage(logoImg,M,36,lh*r,lh);ty=36+lh+70}else{const lh=Math.min(110,240/r);ctx.drawImage(logoImg,M,60,lh*r,lh);lx=M+lh*r+30}}
-  ctx.fillStyle="#0a2540";ctx.font="700 54px "+F;ctx.fillText(fit(ctx,"Накладная "+noStr(d),W-M-lx-200),lx,ty);
-  ctx.font="400 28px "+F;ctx.fillStyle="#333";ctx.fillText(fit(ctx,"от "+d.name,W-M-lx-200),lx,ty+40);
+  ctx.fillStyle="#0a2540";ctx.font="700 54px "+F;ctx.fillText(fit(ctx,docTitle(d),W-M-lx-200),lx,ty);
+  ctx.font="400 28px "+F;ctx.fillStyle="#333";ctx.fillText(fit(ctx,docSub(d),W-M-lx-200),lx,ty+40);
   ctx.fillStyle="#555";ctx.font="400 24px "+F;ctx.fillText(fit(ctx,S.company||"",W-M-lx-200),lx,ty+74);
   ctx.textAlign="right";ctx.fillStyle="#0a2540";ctx.font="700 60px "+F;ctx.fillText(rs.length+"",W-M,115);ctx.font="400 24px "+F;ctx.fillStyle="#555";ctx.fillText("шт. всего",W-M,150);
   let y=TOP-RH-10,x=M;ctx.fillStyle="#0a2540";ctx.fillRect(M,y,W-2*M,RH+10);ctx.fillStyle="#fff";ctx.font="600 21px "+F;ctx.textBaseline="middle";
@@ -896,12 +923,12 @@ function drawPage(cv,p){
   x=M;[0,...C.map(c=>c.w)].forEach(w=>{x+=w;ctx.beginPath();ctx.moveTo(x,TOP-RH-10);ctx.lineTo(x,yb);ctx.stroke()});
   ctx.textBaseline="alphabetic";ctx.textAlign="left";
   if(p===pages-1){let yy=yb+60;
-    if(S.showPrice){const tot=rs.reduce((a,r)=>a+num(r.sell),0);ctx.textAlign="right";ctx.fillStyle="#0a2540";ctx.font="700 30px "+F;ctx.fillText("Итого: "+usd(tot),W-M,yy);ctx.textAlign="left";yy+=40}
+    const tt=totalTxt();if(tt){const tc=C.find(c=>c.k===totalKey());ctx.textAlign="right";ctx.fillStyle="#0a2540";ctx.font="700 30px "+F;ctx.fillText("Итого"+(tc?" ("+tc.t+")":"")+": "+tt,W-M,yy);ctx.textAlign="left";yy+=40}
     yy=Math.max(yy+40,H-200);ctx.fillStyle="#222";ctx.font="400 24px "+F;ctx.strokeStyle="#333";ctx.lineWidth=1.2;
     ctx.fillText("Сдал:",M,yy);ctx.beginPath();ctx.moveTo(M+80,yy+4);ctx.lineTo(M+440,yy+4);ctx.stroke();
     ctx.fillText("Принял:",M+520,yy);ctx.beginPath();ctx.moveTo(M+620,yy+4);ctx.lineTo(W-M,yy+4);ctx.stroke();
     ctx.fillStyle="#888";ctx.font="400 22px "+F;ctx.fillText("М.П.",M,yy+60)}
-  ctx.fillStyle="#888";ctx.font="400 20px "+F;ctx.textAlign="left";ctx.fillText("Накладная "+noStr(d)+" от "+d.name+(pages>1?"  ·  стр. "+(p+1)+" из "+pages:""),M,H-50);
+  ctx.fillStyle="#888";ctx.font="400 20px "+F;ctx.textAlign="left";ctx.fillText(docTitle(d)+" "+docSub(d)+(pages>1?"  ·  стр. "+(p+1)+" из "+pages:""),M,H-50);
   return pages;
 }
 function pageCanvases(){const n=Math.max(1,Math.ceil(docRows(cur).length/PER)),out=[];for(let p=0;p<n;p++){const c=document.createElement("canvas");c.width=W;c.height=H;drawPage(c,p);out.push(c)}return out}
@@ -916,10 +943,30 @@ async function save(name,data){
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});H2("✓ Готово: "+name,"good");return}}catch(e){if(e&&e.name==="AbortError"){H2("Отменено");return}}
   const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);H2("✓ Скачано: "+name,"good");
 }
-async function openExp(){H2(docRows(cur).length>PER?"Больше "+PER+" строк — накладная будет из нескольких страниц.":"");$("showPrice").checked=!!S.showPrice;
-  if(logoImg)try{await logoImg.decode()}catch(e){}drawPage($("a4"),0);$("expSheet").classList.add("on")}
+async function openExp(){H2(docRows(cur).length>PER?"Больше "+PER+" строк — накладная будет из нескольких страниц.":"");
+  if(logoImg)try{await logoImg.decode()}catch(e){}renderExpCfg();$("expSheet").classList.add("on")}
+function renderExpCfg(){const sel=docSel(),tk=totalKey(),d=docOf(cur);
+  $("eCols").innerHTML=allCols().map(c=>`<button class="chip" data-col="${esc(c.k)}" aria-pressed="${sel.includes(c.k)}">${esc(c.t)}</button>`).join("");
+  $("eTotal").innerHTML=`<option value="">— без итога —</option>`+cols().filter(c=>!["n","model","mem","imei","imei2","color","status","buyer"].includes(c.k)).map(c=>`<option value="${esc(c.k)}"${c.k===tk?" selected":""}>${esc(c.t)}</option>`).join("");
+  $("eHead").value=d.title||"";$("eHead").placeholder=docTitle({...d,title:""});$("eSub").value=d.sub||"";$("eSub").placeholder=docSub({...d,sub:""});$("eComp").value=S.company||"";$("eComp").placeholder="Фирма, телефон";
+  renderEdt();drawPage($("a4"),0)}
+function renderEdt(){const C=cols(),rs=docRows(cur);
+  $("eTbl").innerHTML="<thead><tr>"+C.map(c=>c.k==="n"?'<th class="c">№</th>':`<th><input class="ein eh${/imei/.test(c.k)?" wi":c.k==="model"?" wm":""}" data-h="${esc(c.k)}" value="${esc(c.t)}" aria-label="Название колонки"></th>`).join("")+"</tr></thead><tbody>"+
+    rs.map((r,i)=>"<tr>"+C.map(c=>c.k==="n"?`<td class="c">${i+1}</td>`:c.k==="status"?`<td><select class="ein" data-r="${esc(r.id)}" data-k="status" aria-label="Статус">${ST.map(x=>`<option value="${x[0]}"${(r.status||"sklad")===x[0]?" selected":""}>${x[1]} ${x[2]}</option>`).join("")}</select></td>`:
+      `<td><input class="ein${/imei/.test(c.k)?" wi":c.k==="model"?" wm":""}" data-r="${esc(r.id)}" data-k="${esc(c.k)}" value="${esc(rawV(c.k,r))}"${/^(imei|imei2|buy)$/.test(c.k)?' inputmode="numeric"':/^(sell)$/.test(c.k)?' inputmode="decimal"':""} autocomplete="off" aria-label="${esc(c.t)} ${i+1}"></td>`).join("")+"</tr>").join("")+"</tbody>"}
+$("eCols").addEventListener("click",e=>{const b=e.target.closest("[data-col]");if(!b)return;const k=b.dataset.col,sel=new Set(docSel());sel.has(k)?sel.delete(k):sel.add(k);
+  S.docCols=allCols().map(c=>c.k).filter(x=>sel.has(x));saveS();renderExpCfg()});
+$("eTotal").addEventListener("change",()=>{S.totalCol=$("eTotal").value;saveS();drawPage($("a4"),0)});
+$("eHead").addEventListener("change",()=>{const v=$("eHead").value.trim();updDoc(x=>x.title=v).then(()=>drawPage($("a4"),0))});
+$("eSub").addEventListener("change",()=>{const v=$("eSub").value.trim();updDoc(x=>x.sub=v).then(()=>drawPage($("a4"),0))});
+$("eComp").addEventListener("change",()=>{S.company=$("eComp").value.trim();saveS();drawPage($("a4"),0)});
+$("eTbl").addEventListener("change",async e=>{const el=e.target;
+  if(el.dataset.h){const T={...(S.colTitles||{})},v=el.value.trim();if(v)T[el.dataset.h]=v;else delete T[el.dataset.h];S.colTitles=T;await saveS();drawPage($("a4"),0);return}
+  const r0=rows.find(x=>x.id===el.dataset.r);if(!r0)return;const r=JSON.parse(JSON.stringify(r0)),k=el.dataset.k,v=el.value.trim();
+  if(k.startsWith("x:"))r.extra={...(r.extra||{}),[k.slice(2)]:v};else if(k==="status")setStatus(r,v);else if(k==="imei"||k==="imei2")r[k]=v.replace(/\D/g,"");
+  else if(k==="buy")r.buy=v.replace(/\D/g,"");else if(k==="sell")r.sell=v.replace(/[^\d.,]/g,"");else r[k]=v;
+  try{await saveRow(r);renderAll();drawPage($("a4"),0);H2("✓ Сохранено","good")}catch(err){H2("Не сохранено — проверьте интернет","bad")}});
 $("openExp").addEventListener("click",openExp);
-$("showPrice").addEventListener("change",()=>{S.showPrice=$("showPrice").checked;saveS();drawPage($("a4"),0)});
 $("expPng").addEventListener("click",async()=>{const cs=pageCanvases();for(let i=0;i<cs.length;i++){const b=await new Promise(r=>cs[i].toBlob(r,"image/png"));await save(cs.length>1?fname("png").replace(/\.png$/," - "+(i+1)+".png"):fname("png"),b)}});
 $("expPdf").addEventListener("click",async()=>{H2("Готовлю PDF…");
   try{await load("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js","jspdf")}catch(e){H2("Не удалось загрузить — проверьте интернет","bad");return}
@@ -930,19 +977,20 @@ $("expXlsx").addEventListener("click",async()=>{H2("Готовлю Excel…");
   try{
   const d=docOf(cur),rs=docRows(cur),C=cols(),wb=new ExcelJS.Workbook();
   const ws=wb.addWorksheet((d.name.replace(/[\\\/\?\*\[\]:]/g,"-")||"Лист1").slice(0,31),{pageSetup:{paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.4,right:.4,top:.5,bottom:.5,header:.3,footer:.3}}});
-  const widths={n:5,model:18,mem:9,imei:20,akb:8,color:7,sell:11};ws.columns=C.map(c=>({width:widths[c.k]||16}));
+  const widths={n:5,model:18,mem:9,imei:20,imei2:20,akb:8,color:7,sell:11,buy:13,status:13,buyer:16};ws.columns=C.map(c=>({width:widths[c.k]||16}));
   const L=String.fromCharCode(64+C.length),bd={top:{style:"thin"},left:{style:"thin"},bottom:{style:"thin"},right:{style:"thin"}};
   const o=S.logo?1:0;
   if(o){const ext=S.logo.startsWith("data:image/png")?"png":"jpeg",id=wb.addImage({base64:S.logo,extension:ext}),r=logoImg&&logoImg.naturalWidth?logoImg.naturalWidth/logoImg.naturalHeight:2,lh=Math.min(56,260/r);
     ws.getRow(1).height=Math.round(lh*0.75)+10;ws.addImage(id,{tl:{col:0.1,row:0.15},ext:{width:Math.round(lh*r),height:Math.round(lh)}})}
-  ws.mergeCells("A"+(1+o)+":"+L+(1+o));ws.getCell("A"+(1+o)).value="Накладная "+noStr(d)+" от "+d.name+"   —   "+rs.length+" шт.";ws.getCell("A"+(1+o)).font={bold:true,size:16,name:"Arial"};ws.getRow(1+o).height=30;
+  ws.mergeCells("A"+(1+o)+":"+L+(1+o));ws.getCell("A"+(1+o)).value=docTitle(d)+" "+docSub(d)+"   —   "+rs.length+" шт.";ws.getCell("A"+(1+o)).font={bold:true,size:16,name:"Arial"};ws.getRow(1+o).height=30;
   ws.mergeCells("A"+(2+o)+":"+L+(2+o));ws.getCell("A"+(2+o)).value=S.company||"";ws.getCell("A"+(2+o)).font={size:10,name:"Arial",color:{argb:"FF555555"}};
   const hr=ws.getRow(3+o);hr.values=C.map(c=>c.t);hr.eachCell(c=>{c.font={bold:true,color:{argb:"FFFFFFFF"},name:"Arial"};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0A2540"}};c.border=bd;c.alignment={horizontal:"center",vertical:"middle"}});
-  rs.forEach((r,i)=>{const row=ws.getRow(4+o+i);row.values=C.map(c=>c.k==="n"?i+1:c.k==="sell"?(num(r.sell)||""):String(cellV(c,r,i)));
-    for(let j=1;j<=C.length;j++){const c=row.getCell(j);c.border=bd;c.font={name:"Arial",size:11};c.alignment={horizontal:"center",vertical:"middle"};if(C[j-1].k==="imei")c.numFmt="@";if(C[j-1].k==="sell")c.numFmt='"$"#,##0'}});
+  rs.forEach((r,i)=>{const row=ws.getRow(4+o+i);row.values=C.map(c=>{if(c.k==="n")return i+1;if(c.k==="sell")return num(r.sell)||"";if(c.k==="buy")return num(r.buy)||"";const v=String(cellV(c,r,i));return c.k.startsWith("x:")&&/^-?\d+([.,]\d+)?$/.test(v)?Number(v.replace(",",".")):v});
+    for(let j=1;j<=C.length;j++){const c=row.getCell(j),k=C[j-1].k;c.border=bd;c.font={name:"Arial",size:11};c.alignment={horizontal:"center",vertical:"middle"};if(k==="imei"||k==="imei2")c.numFmt="@";if(k==="sell")c.numFmt='"$"#,##0';if(k==="buy")c.numFmt='#,##0'}});
   let last=3+o+rs.length;
-  if(S.showPrice&&rs.length){last++;const tr=ws.getRow(last),ci=C.findIndex(c=>c.k==="sell")+1,col=String.fromCharCode(64+ci);tr.getCell(Math.max(1,ci-1)).value="Итого:";tr.getCell(Math.max(1,ci-1)).font={bold:true,name:"Arial"};
-    tr.getCell(ci).value={formula:"SUM("+col+(4+o)+":"+col+(3+o+rs.length)+")"};tr.getCell(ci).numFmt='"$"#,##0';tr.getCell(ci).font={bold:true,name:"Arial"};tr.getCell(ci).border=bd}
+  const tk=totalKey(),ci=C.findIndex(c=>c.k===tk)+1;
+  if(tk&&ci>0&&rs.length){last++;const tr=ws.getRow(last),col=String.fromCharCode(64+ci);tr.getCell(Math.max(1,ci-1)).value="Итого:";tr.getCell(Math.max(1,ci-1)).font={bold:true,name:"Arial"};
+    tr.getCell(ci).value={formula:"SUM("+col+(4+o)+":"+col+(3+o+rs.length)+")"};tr.getCell(ci).numFmt=tk==="sell"?'"$"#,##0':'#,##0';tr.getCell(ci).font={bold:true,name:"Arial"};tr.getCell(ci).border=bd}
   last+=2;ws.getRow(last).values=["Сдал: ____________________"];ws.getCell("A"+last).font={name:"Arial"};
   const half=Math.max(4,Math.ceil(C.length/2)+1);ws.getCell(String.fromCharCode(64+Math.min(half,C.length))+last).value="Принял: ____________________";ws.getCell(String.fromCharCode(64+Math.min(half,C.length))+last).font={name:"Arial"};
   ws.getCell("A"+(last+2)).value="М.П.";ws.getCell("A"+(last+2)).font={name:"Arial",color:{argb:"FF888888"}};
