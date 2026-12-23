@@ -382,6 +382,13 @@ select.ein{width:160px}
     <span class="lbl">Память</span>
     <div class="mrow" id="memList"></div>
     <div class="addrow"><input class="fld" id="newMem" placeholder="например 2TB"><button class="btn" id="addMem">Добавить</button></div>
+    <div id="syBox">
+    <span class="lbl">☁️ Синхронизация между телефонами (GitHub)</span>
+    <div class="row2"><input class="fld" id="syOwner" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="владелец" aria-label="Владелец GitHub"><input class="fld" id="syRepo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abofon-data" aria-label="Репозиторий"></div>
+    <input class="fld" id="syToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ключ github_pat_…" aria-label="Ключ GitHub" style="margin-top:8px">
+    <div class="btns" style="margin-top:8px"><button class="btn" id="syConnect">Подключить</button><button class="btn del" id="syOff" hidden>Отключить</button></div>
+    <div class="hint" id="syHint">Ключ хранится только на этом телефоне. На каждом телефоне его нужно ввести один раз.</div>
+    </div>
     <span class="lbl">Резервная копия</span>
     <div class="btns" style="margin-top:0"><button class="btn" id="bkSave">💾 Сохранить копию</button><button class="btn alt" id="bkLoad">📂 Загрузить копию</button></div>
     <input type="file" id="bkFile" accept=".json,application/json" hidden>
@@ -416,14 +423,16 @@ let view="home",cur=null,draft=null,editId=null,dFilter="",selMode=false,sel=new
 
 /* ---------- storage ---------- */
 const LS="abofon-sklad-v1";
-function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||"{}");docs=d.docs||[];rows=d.rows||[];if(d.S)S={...DEF,...d.S}}catch(e){}}
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify({docs,rows,S}))}catch(e){}}
+let tomb={};
+function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||"{}");docs=d.docs||[];rows=d.rows||[];tomb=d.tomb||{};if(d.S)S={...DEF,...d.S}}catch(e){}}
+function lsSaveRaw(){try{localStorage.setItem(LS,JSON.stringify({docs,rows,S,tomb}))}catch(e){}}
+function lsSave(){lsSaveRaw();scheduleSync()}
 function upsert(arr,o){const i=arr.findIndex(x=>x.id===o.id);i<0?arr.push(o):arr[i]=o}
 async function put(col,o){if(db)await db.doc(col+"/"+o.id).set(o);else{upsert(col==="docs"?docs:rows,o);lsSave()}}
-async function del(col,id){if(db)await db.doc(col+"/"+id).delete();else{if(col==="docs")docs=docs.filter(x=>x.id!==id);else rows=rows.filter(x=>x.id!==id);lsSave()}}
-async function saveS(){applyUI();if(db){if(setLoaded)await db.doc("settings/main").set(S)}else lsSave();renderAll()}
+async function del(col,id){if(db)await db.doc(col+"/"+id).delete();else{if(col==="docs")docs=docs.filter(x=>x.id!==id);else rows=rows.filter(x=>x.id!==id);tomb[id]=Date.now();lsSave()}}
+async function saveS(){applyUI();S.updated=Date.now();if(db){if(setLoaded)await db.doc("settings/main").set(S)}else lsSave();renderAll()}
 async function saveRow(r){r.updated=Date.now();await put("rows",r);upsert(rows,r)}
-async function saveDoc(d){await put("docs",d);upsert(docs,d)}
+async function saveDoc(d){d.updated=Date.now();await put("docs",d);upsert(docs,d)}
 async function delRow(r){await del("rows",r.id);rows=rows.filter(x=>x.id!==r.id)}
 
 const docOf=id=>docs.find(d=>d.id===id);
@@ -1010,7 +1019,7 @@ function fillSet(){
   $("fieldsList").innerHTML=(S.fields||[]).length?S.fields.map(f=>`<div class="frow"><input class="fld" data-f="${esc(f.id)}" value="${esc(f.name)}" aria-label="Название колонки"><button class="x" data-rmf="${esc(f.id)}" aria-label="Удалить колонку">✕</button></div>`).join(""):`<div class="hint">Пока нет.</div>`;
   $("memList").innerHTML=S.mems.map(m=>`<span>${esc(m)}<button data-rmg="${esc(m)}" aria-label="Убрать ${esc(m)}">✕</button></span>`).join("");
 }
-$("openSet").addEventListener("click",()=>{fillSet();$("setSheet").classList.add("on")});
+$("openSet").addEventListener("click",()=>{fillSet();fillSync();$("setSheet").classList.add("on")});
 $("setSheet").addEventListener("click",e=>{const c=e.target.closest(".chip[data-k=theme]");if(c){S.theme=c.dataset.v;saveS();fillSet();return}
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.rmf)S.fields=S.fields.filter(f=>f.id!==b.dataset.rmf);else if(b.dataset.rmg)S.mems=S.mems.filter(m=>m!==b.dataset.rmg);else return;saveS();fillSet()});
@@ -1028,6 +1037,63 @@ $("logoFile").addEventListener("change",async()=>{const f=$("logoFile").files[0]
   try{const img=new Image();img.src=u;await img.decode();const sc=Math.min(1,320/img.naturalWidth,160/img.naturalHeight),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);let d=c.toDataURL("image/png");if(d.length>90000){const c2=document.createElement("canvas");c2.width=c.width;c2.height=c.height;const x=c2.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(c,0,0);d=c2.toDataURL("image/jpeg",.85)}
     S.logo=d;applyUI();await saveS();fillSet()}catch(e){toast("Не удалось открыть картинку")}finally{URL.revokeObjectURL(u)}});
+
+/* ---------- GitHub sync ---------- */
+const SK="abofon-sync";let SY=null;try{SY=JSON.parse(localStorage.getItem(SK)||"null")}catch(e){}
+let syT=0,syBusy=false,syAgain=false,syMsg="";
+const syOn=()=>!window.claude&&!!(SY&&SY.token&&SY.owner&&SY.repo);
+function scheduleSync(){if(!syOn())return;clearTimeout(syT);syT=setTimeout(syncNow,2000)}
+function setSync(t){syMsg=t;const el=$("sync");if(el)el.textContent=t;const h=$("syHint");if(h&&syOn())h.textContent=t}
+async function gh(path,opt={},cfg=SY){return fetch("https://api.github.com/repos/"+encodeURIComponent(cfg.owner)+"/"+encodeURIComponent(cfg.repo)+path,{...opt,cache:"no-store",
+  headers:{Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(opt.headers||{})}})}
+const b64e=str=>{const b=new TextEncoder().encode(str);let o="";for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o)};
+const b64d=str=>new TextDecoder().decode(Uint8Array.from(atob(str.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+async function pull(){const r=await gh("/contents/data.json");if(r.status===404)return {sha:null,data:null};if(!r.ok)throw {status:r.status};
+  const m=await r.json();let txt;
+  if(m.content&&m.encoding==="base64")txt=b64d(m.content);else{const r2=await gh("/contents/data.json",{headers:{Accept:"application/vnd.github.raw+json"}});if(!r2.ok)throw {status:r2.status};txt=await r2.text()}
+  return {sha:m.sha,data:JSON.parse(txt)}}
+const upd=o=>o.updated||o.created||0;
+function mergeAll(a,b){const T={...(a.tomb||{})};for(const [k,v] of Object.entries(b.tomb||{}))T[k]=Math.max(T[k]||0,v);
+  const mm=(x,y)=>{const m=new Map();for(const o of [...(x||[]),...(y||[])]){if(!o||!o.id)continue;const p=m.get(o.id);if(!p||upd(o)>upd(p))m.set(o.id,o)}
+    return [...m.values()].filter(o=>!(T[o.id]&&T[o.id]>=upd(o)))};
+  const Sa=a.S||{},Sb=b.S||{};return {docs:mm(a.docs,b.docs),rows:mm(a.rows,b.rows),S:(Sb.updated||0)>(Sa.updated||0)?Sb:Sa,tomb:T}}
+const pack=x=>({docs:x.docs||[],rows:x.rows||[],S:x.S||{},tomb:x.tomb||{}});
+const sig=x=>JSON.stringify([x.docs.map(o=>o.id+":"+upd(o)).sort(),x.rows.map(o=>o.id+":"+upd(o)).sort(),x.S.updated||0,Object.keys(x.tomb).sort()]);
+async function syncNow(){
+  if(!syOn())return;if(syBusy){syAgain=true;return}syBusy=true;clearTimeout(syT);setSync("⏳ Синхронизация…");
+  try{
+    for(let i=0;i<4;i++){
+      const {sha,data}=await pull(),local=pack({docs,rows,S,tomb}),m=data?mergeAll(local,pack(data)):local;
+      if(sig(m)!==sig(local)){docs=m.docs;rows=m.rows;S={...DEF,...m.S};tomb=m.tomb;lsSaveRaw();applyUI();renderAll();if($("scanSheet").classList.contains("on")&&scMode==="recv")renderRecv()}
+      if(data&&sig(m)===sig(pack(data)))break;
+      const body={message:"Abofon sync "+new Date().toISOString(),content:b64e(JSON.stringify({app:"iphone-sklad",v:2,...m}))};if(sha)body.sha=sha;
+      const r=await gh("/contents/data.json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      if(r.ok)break;if(r.status===409||r.status===422){await new Promise(z=>setTimeout(z,800+i*700));continue}throw {status:r.status};
+    }
+    const t=new Date();setSync("☁️ Синхронизировано в "+pad(t.getHours())+":"+pad(t.getMinutes()));
+  }catch(e){const st=e&&e.status;
+    setSync(st===401?"⚠️ Ключ GitHub не подходит — проверьте в ⚙️":st===403||st===404?"⚠️ Нет доступа к репозиторию — проверьте ключ и название":"⚠️ Нет интернета — данные сохранены на телефоне, отправлю позже")}
+  finally{syBusy=false;if(syAgain){syAgain=false;scheduleSync()}}
+}
+function fillSync(){$("syBox").hidden=!!window.claude;if(window.claude)return;
+  $("syOwner").value=SY?.owner||"7ffdgp259v-ai";$("syRepo").value=SY?.repo||"abofon-data";$("syToken").value=SY?.token?"••••••••••":"";
+  $("syOff").hidden=!syOn();$("syConnect").textContent=syOn()?"Обновить сейчас":"Подключить";
+  $("syHint").className="hint";$("syHint").textContent=syOn()?(syMsg||"Подключено"):"Ключ хранится только на этом телефоне. На каждом телефоне его нужно ввести один раз."}
+$("syConnect").addEventListener("click",async()=>{
+  const h=$("syHint"),tokIn=$("syToken").value.trim(),cfg={owner:$("syOwner").value.trim(),repo:$("syRepo").value.trim(),token:tokIn&&!/^•+$/.test(tokIn)?tokIn:SY?.token||""};
+  if(!cfg.owner||!cfg.repo||!cfg.token){h.className="hint bad";h.textContent="Заполните владельца, репозиторий и ключ";return}
+  h.className="hint";h.textContent="Проверяю доступ…";
+  try{const r=await gh("",{},cfg);
+    if(r.status===401){h.className="hint bad";h.textContent="Ключ не подходит (401). Скопируйте его заново.";return}
+    if(!r.ok){h.className="hint bad";h.textContent="Репозиторий не найден или ключ не даёт к нему доступа ("+r.status+").";return}
+    const info=await r.json();if(info.permissions&&info.permissions.push===false){h.className="hint bad";h.textContent="У ключа нет права записи. Включите Contents: Read and write.";return}
+    SY=cfg;try{localStorage.setItem(SK,JSON.stringify(SY))}catch(e){}
+    await syncNow();fillSync();
+  }catch(e){h.className="hint bad";h.textContent="Нет интернета — попробуйте ещё раз"}});
+$("syOff").addEventListener("click",()=>{const b=$("syOff");if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Точно отключить?";return}
+  b.dataset.sure="";b.textContent="Отключить";SY=null;try{localStorage.removeItem(SK)}catch(e){}setSync("📱 Всё сохраняется на этом телефоне");fillSync()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncNow()});
+setInterval(()=>{if(document.visibilityState==="visible"&&!syBusy)syncNow()},30000);
 
 /* ---------- backup ---------- */
 $("bkSave").addEventListener("click",async()=>{const n="Abofon-kopiya-"+today()+".json",data=JSON.stringify({app:"iphone-sklad",v:2,docs,rows,S});
@@ -1048,7 +1114,7 @@ $("bkFile").addEventListener("change",async()=>{const f=$("bkFile").files[0],h=$
 
 /* ---------- boot ---------- */
 lsLoad();applyUI();show("home");
-if(!window.claude){loaded=true;$("sync").textContent="📱 Всё сохраняется на этом телефоне"}
+if(!window.claude){loaded=true;$("sync").textContent="📱 Всё сохраняется на этом телефоне";if(syOn())syncNow()}
 else{
   const t1=setTimeout(()=>{if(!db)$("sync").textContent="Сохраняется только на этом устройстве"},10000);
   (async()=>{try{dl=await window.claude.use("downloads")}catch(e){dl=null}})();
