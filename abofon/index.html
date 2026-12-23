@@ -271,7 +271,7 @@ textarea.fld{height:140px;padding:10px 12px;font-size:14px}
 <style>
 .camwrap{position:relative;background:#000;border-radius:14px;overflow:hidden;margin-top:10px;aspect-ratio:4/3}
 .camwrap video{width:100%;height:100%;object-fit:cover;display:block}
-.guide{position:absolute;left:6%;right:6%;top:36%;height:28%;border:3px solid var(--pink);border-radius:10px;box-shadow:0 0 0 999px #0006}
+.guide{position:absolute;left:6%;right:6%;top:30%;height:40%;border:3px solid var(--pink);border-radius:10px;box-shadow:0 0 0 999px #0006}
 .flash{position:absolute;inset:0;background:var(--ok);opacity:0;transition:opacity .25s;pointer-events:none}
 .flash.on{opacity:.35;transition:none}
 .log{margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
@@ -533,7 +533,7 @@ function lists(){
 function checkImei(){
   const el=$("fImei"),v=el.value.replace(/\D/g,"");if(v!==el.value)el.value=v;draft.imei=v;
   const h=$("imeiHint");h.className="hint";
-  if(!v){h.textContent="📷 — сфотографируйте штрих-код, или *#06# на телефоне";return}
+  if(!v){h.textContent="📷 — наведите камеру на коробку или на экран *#06#";return}
   if(v.length<15){h.textContent=v.length+"/15 цифр";return}
   const dup=rows.find(r=>(r.imei===v||r.imei2===v)&&r.id!==editId);
   if(dup){const d=docOf(dup.doc);h.className="hint bad";h.textContent="⚠️ Этот IMEI уже есть"+(d?" в «"+d.name+"»":"");return}
@@ -581,10 +581,11 @@ for(const i of ["fBuy","fSell","fPaid","fBuyer"])$(i).addEventListener("input",m
 $("paidAll").addEventListener("click",()=>{$("fPaid").value=draft.sell||"";moneyHints()});
 $("custom").addEventListener("input",e=>{if(e.target.dataset.f)draft.extra[e.target.dataset.f]=e.target.value});
 async function saveRowForm(next){
-  const r=setStatus({...draft,id:editId||uid(),doc:draft.doc||cur,created:draft.created||Date.now()},draft.status||"sklad");
+  const r=setStatus({...draft,id:editId||uid(),doc:draft.doc||cur,created:draft.created||Date.now()},draft.status||"sklad");delete r.viaCam;
   $("saveRow").disabled=$("saveNext").disabled=true;
   try{await saveRow(r);renderAll();
-    if(next){openRow(null,{model:r.model,mem:r.mem,status:r.status,buy:r.buy});$("saveHint").className="hint good";$("saveHint").textContent="✓ Строка "+docRows(r.doc).length+" сохранена";$("fImei").focus()}
+    if(next){const cam=!!draft.viaCam;openRow(null,{model:r.model,mem:r.mem,status:r.status,buy:r.buy});$("saveHint").className="hint good";$("saveHint").textContent="✓ Строка "+docRows(r.doc).length+" сохранена";
+      if(cam){openScan("one");camStart()}else $("fImei").focus()}
     else closeAll()}
   catch(e){$("saveHint").className="hint bad";$("saveHint").textContent="Не сохранено: проверьте интернет"}
   $("saveRow").disabled=$("saveNext").disabled=false;
@@ -655,12 +656,14 @@ async function photoScan(file,hintEl){
   hintEl.className="hint";hintEl.textContent="📷 Читаю штрих-коды…";
   try{await loadZX()}catch(e){hintEl.className="hint bad";hintEl.textContent="Не удалось загрузить сканер — проверьте интернет";return null}
   const url=URL.createObjectURL(file);
-  try{const img=new Image();img.src=url;await img.decode();const l=await scanImg(img,p=>hintEl.textContent="📷 Читаю штрих-коды… "+p+"%");
-    if(!l.length){hintEl.className="hint bad";hintEl.textContent="IMEI не найден. Снимите ближе, ровно и без бликов — только наклейку.";return null}return l}
+  try{const img=new Image();img.src=url;await img.decode();let l=await scanImg(img,p=>hintEl.textContent="📷 Читаю штрих-коды… "+p+"%");
+    if(!l.length&&OCR_OK){hintEl.textContent="🔎 Читаю цифры на фото…";await ocrInit();if(ocrW){const sc=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);l=(await ocrCanvas(prepOcr(c,c.width,c.height))).sort((a,b)=>body14(a)-body14(b))}}
+    if(!l.length){hintEl.className="hint bad";hintEl.textContent="IMEI не найден. Снимите ближе и ровно, без бликов: наклейку или экран *#06#.";return null}return l}
   catch(e){hintEl.className="hint bad";hintEl.textContent="Не удалось открыть фото";return null}
   finally{URL.revokeObjectURL(url)}
 }
-$("scanBtn").addEventListener("click",()=>{$("cam").value="";$("cam").click();loadZX().catch(()=>{})});
+$("scanBtn").addEventListener("click",()=>{openScan("one");camStart()});
 $("cam").addEventListener("change",async()=>{const f=$("cam").files[0];if(!f)return;$("imeiPick").innerHTML="";
   const l=await photoScan(f,$("imeiHint"));if(!l)return;
   if(l.length>1)$("imeiPick").innerHTML=l.map((v,i)=>`<button class="chip" data-v="${esc(v)}" aria-pressed="false">${i?"IMEI2":"IMEI"}: ${esc(v)}</button>`).join("");
@@ -677,37 +680,90 @@ function beep(ok){try{if(ac){const o=ac.createOscillator(),g=ac.createGain();o.f
 function unlockAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(e){}}
 function logl(cls,t){const d=document.createElement("div");d.className=cls;d.textContent=t;$("scLog").prepend(d)}
 function openScan(mode){
-  scMode=mode;extras.clear();lastHit={};seen=new Set();$("scLog").innerHTML="";$("rcMiss").innerHTML="";
-  $("scTitle").textContent=mode==="recv"?"Приёмка партии":"Скан подряд";$("scPreset").hidden=mode==="recv";$("scRecv").hidden=mode!=="recv";
-  $("scHint").className="hint";$("scHint").textContent=mode==="recv"?"Сканируйте каждую пришедшую коробку — сверю со списком.":"Наведите рамку на штрих-код IMEI — строка добавится сама, со звуком.";
+  scMode=mode;extras.clear();lastHit={};seen=new Set();ocrPrev=new Set();ocrSlot={};scStart=Date.now();$("scLog").innerHTML="";$("rcMiss").innerHTML="";
+  $("scTitle").textContent=mode==="recv"?"Приёмка партии":mode==="one"?"Сканировать IMEI":"Скан подряд";
+  $("scPreset").hidden=mode!=="add";$("scRecv").hidden=mode!=="recv";
+  $("camOn").textContent=mode==="one"?"🎥 Включить камеру":"🎥 Камера подряд";$("camPhoto").textContent=mode==="one"?"📷 Фото":"📷 Фото коробки";
+  $("scHint").className="hint";$("scHint").textContent=mode==="recv"?"Сканируйте каждую пришедшую коробку или экран *#06# — сверю со списком.":
+    mode==="one"?"Наведите рамку на штрих-код коробки или на цифры IMEI на экране телефона (*#06#).":"Наведите рамку на штрих-код или экран *#06# — строка добавится сама, со звуком.";
   if(mode==="add"){const l=docRows(cur).slice(-1)[0];preset={model:l?.model||"",mem:l?.mem||"",color:""};lists();$("pModel").value=preset.model;chips("pMem",S.mems,preset.mem,"mem");chips("pColor",COLORS,preset.color,"color")}
-  else renderRecv();
-  $("scanSheet").classList.add("on");loadZX().catch(()=>{});
+  else if(mode==="recv")renderRecv();
+  $("scanSheet").classList.add("on");loadZX().catch(()=>{});ocrInit();
 }
 $("scanAdd").addEventListener("click",()=>openScan("add"));
 $("recvBtn").addEventListener("click",()=>openScan("recv"));
 $("pModel").addEventListener("input",()=>preset.model=$("pModel").value.trim());
 $("scPreset").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;const k=c.dataset.k;preset[k]=preset[k]===c.dataset.v?"":c.dataset.v;c.parentElement.querySelectorAll(".chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===preset[k]))});
-$("scClose").addEventListener("click",closeAll);
-function camStop(){clearTimeout(scT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("camBox").hidden=true;$("vid").srcObject=null;$("camOn").textContent="🎥 Камера подряд"}
-$("camOn").addEventListener("click",async()=>{
-  unlockAudio();if(stream){camStop();return}
+function scanClose(){if(scMode==="one"){camStop();$("scanSheet").classList.remove("on")}else closeAll()}
+$("scClose").addEventListener("click",scanClose);
+function camStop(){clearTimeout(scT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("camBox").hidden=true;$("vid").srcObject=null;$("camOn").textContent=scMode==="one"?"🎥 Включить камеру":"🎥 Камера подряд"}
+async function camStart(){
+  unlockAudio();if(stream)return true;
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false})}
-  catch(e){stream=null;$("scHint").className="hint bad";$("scHint").textContent="Камера здесь недоступна — нажимайте «📷 Фото коробки» для каждой коробки. Живая камера работает, если открыть приложение в Safari.";return}
+  catch(e){stream=null;$("scHint").className="hint bad";$("scHint").textContent="Камера здесь недоступна — нажмите «"+$("camPhoto").textContent+"». Живая камера работает в версии для Safari.";return false}
   const v=$("vid");v.srcObject=stream;$("camBox").hidden=false;$("camOn").textContent="⏹ Остановить камеру";
   try{await v.play()}catch(e){}
-  try{await loadZX()}catch(e){$("scHint").className="hint bad";$("scHint").textContent="Не удалось загрузить сканер — проверьте интернет";return}
-  loop();
-});
+  try{await loadZX()}catch(e){$("scHint").className="hint bad";$("scHint").textContent="Не удалось загрузить сканер — проверьте интернет";return false}
+  loop();return true;
+}
+$("camOn").addEventListener("click",()=>{if(stream)camStop();else camStart()});
+/* part of the video that is inside the pink frame (video is shown with object-fit: cover) */
+function guideRect(v){const w=v.videoWidth,h=v.videoHeight,cw=v.clientWidth||w,ch=v.clientHeight||h,s=Math.max(cw/w,ch/h),vw=cw/s,vh=ch/s,vx=(w-vw)/2,vy=(h-vh)/2;
+  return {x:vx+vw*.06,y:vy+vh*.3,w:vw*.88,h:vh*.4}}
 function loop(){if(!stream)return;scT=setTimeout(async()=>{const v=$("vid");
-  if(!busy&&v.videoWidth){busy=true;try{const w=v.videoWidth,h=v.videoHeight,bh=Math.round(h*.3),y=Math.round((h-bh)/2),sc=Math.min(1,1400/w);
-    fc.width=Math.round(w*sc);fc.height=Math.round(bh*sc);fcx.drawImage(v,0,y,w,bh,0,0,fc.width,fc.height);
+  if(!busy&&v.videoWidth){busy=true;try{const g=guideRect(v),sc=Math.min(1,1400/g.w);
+    fc.width=Math.round(g.w*sc);fc.height=Math.round(g.h*sc);fcx.drawImage(v,g.x,g.y,g.w,g.h,0,0,fc.width,fc.height);
     let t=dec(fc);if(!t){const st=document.createElement("canvas"),sx=st.getContext("2d");for(const [a,b] of [[.1,.9],[.2,.8]]){const x0=Math.round(fc.width*a),sw=Math.round(fc.width*(b-a));st.width=sw;st.height=fc.height;sx.drawImage(fc,x0,0,sw,fc.height,0,0,sw,fc.height);t=dec(st);if(t)break}}
-    if(t)await onImei([t])}catch(e){}busy=false}
+    if(t)await onDetect([t]);else ocrFrame(v,g)}catch(e){}busy=false}
   loop()},200)}
-$("camPhoto").addEventListener("click",()=>{unlockAudio();$("cam2").value="";$("cam2").click();loadZX().catch(()=>{})});
+/* text recognition of IMEI digits (screen *#06#) */
+const OCR_OK=!window.claude;let ocrW=null,ocrLoading=null,ocrBusy=false,ocrLast=0,ocrPrev=new Set();
+function ocrInit(){if(!OCR_OK)return Promise.resolve(null);if(ocrW)return Promise.resolve(ocrW);if(ocrLoading)return ocrLoading;
+  const u=p=>new URL(p,location.href).href;
+  ocrLoading=(async()=>{await load(u("ocr/tesseract.min.js"),"Tesseract");
+    const w=await Tesseract.createWorker("eng",1,{workerPath:u("ocr/worker.min.js"),corePath:u("ocr/core"),langPath:u("ocr/lang"),workerBlobURL:false});
+    await w.setParameters({tessedit_char_whitelist:"0123456789IMED:/ ",tessedit_pageseg_mode:"6"});ocrW=w;return w})().catch(e=>{ocrLoading=null;return null});
+  return ocrLoading}
+function imeiTags(t){const out=[];let slot=0;
+  for(let line of String(t||"").split(/\n/)){const z=line.replace(/\s/g,"").toUpperCase();
+    const lab=z.match(/IMEI(\d?)/);if(lab)slot=lab[1]==="2"?2:1;
+    if(/EID|MEID/.test(z.replace(/IMEI/g,""))){slot=-1;continue}
+    const d=line.replace(/I\s*M\s*E\s*I\s*\d?/gi," ").replace(/\D/g,"");let c=null;
+    if(d.length===15)c=d;else if(d.length>=16&&d.length<=17)c=d.slice(0,15);
+    if(c&&luhn(c)&&slot!==-1&&!out.some(o=>o.v===c))out.push({v:c,s:slot});if(c)slot=0}
+  return out}
+const imeisFromText=t=>imeiTags(t).map(o=>o.v);
+function prepOcr(src,sw,sh,x=0,y=0,w=sw,h=sh){const k=Math.min(2.5,Math.max(1,900/w)),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
+  const cx=c.getContext("2d");cx.filter="grayscale(1) contrast(1.6)";cx.drawImage(src,x,y,w,h,0,0,c.width,c.height);return c}
+async function ocrTags(c){if(!ocrW)return [];try{const r=await ocrW.recognize(c);return imeiTags(r.data.text)}catch(e){return []}}
+async function ocrCanvas(c){return (await ocrTags(c)).map(o=>o.v)}
+let ocrSlot={},scStart=0;
+async function ocrFrame(v,g){if(!ocrW||ocrBusy||Date.now()-ocrLast<450)return;ocrBusy=true;ocrLast=Date.now();
+  try{const c=prepOcr(v,v.videoWidth,v.videoHeight,g.x,g.y,g.w,g.h),tags=await ocrTags(c),l=tags.map(o=>o.v);
+    tags.forEach(o=>{if(o.s)ocrSlot[o.v]=o.s});
+    let stable=l.filter(x=>ocrPrev.has(x));ocrPrev=new Set(l);
+    if(stable.length&&stream){
+      if(scMode==="one"){const first=stable.filter(x=>ocrSlot[x]!==2);
+        if(!first.length){$("scHint").className="hint";$("scHint").textContent="Это IMEI2 — наведите рамку на первую строку «IMEI» (выше).";ocrBusy=false;return}
+        const v1=first.sort((a,b)=>body14(a)-body14(b))[0];
+        const v2=[...new Set([...stable,...Object.keys(ocrSlot)])].find(x=>x!==v1&&isPair(v1,x))||"";
+        await onDetect(v2?[v1,v2]:[v1],true)}
+      else await onDetect(stable.sort((a,b)=>body14(a)-body14(b)))}}catch(e){}
+  ocrBusy=false}
+async function onDetect(list,ordered){
+  if(scMode!=="one")return onImei(list);
+  if(!draft)return;if(!ordered)list=list.sort((a,b)=>body14(a)-body14(b));
+  const v=list[0],v2=list.find(x=>isPair(v,x))||"";
+  const ex=rows.find(r=>(r.imei===v||r.imei2===v)&&r.id!==editId);
+  if(ex){const now=Date.now();if(!(lastHit[v]&&now-lastHit[v]<4000)){lastHit[v]=now;beep(false);$("scHint").className="hint bad";$("scHint").textContent="⚠️ "+v+" уже есть"+where(ex)+". Наведите на другой телефон."}return}
+  beep(true);pickImei(v,v2);draft.viaCam=true;
+  $("imeiPick").innerHTML=list.length>1?list.map((x,i)=>`<button class="chip" data-v="${esc(x)}" aria-pressed="${x===v}">${i?"IMEI2":"IMEI"}: ${esc(x)}</button>`).join(""):"";
+  camStop();$("scanSheet").classList.remove("on");
+}
+$("camPhoto").addEventListener("click",()=>{unlockAudio();$("cam2").value="";$("cam2").click();loadZX().catch(()=>{});ocrInit()});
 $("cam2").addEventListener("change",async()=>{const f=$("cam2").files[0];if(!f)return;const l=await photoScan(f,$("scHint"));if(!l){beep(false);return}
   $("scHint").className="hint good";$("scHint").textContent="✓ Найдено IMEI: "+l.length;lastHit={};
+  if(scMode==="one"){await onDetect(l);return}
   if(!l.some(v=>!seen.has(v))){logl("mute","• Эта коробка уже отсканирована");return}await onImei(l)});
 const where=r=>{const d=docOf(r.doc);return d?" («"+d.name+"», строка "+(docRows(r.doc).indexOf(r)+1)+")":""};
 async function onImei(list){
