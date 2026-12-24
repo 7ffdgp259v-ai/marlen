@@ -179,10 +179,13 @@ h1 b{font-weight:700}
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo">Отменить</button></div>
 
 <style>
-.sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:5;padding-top:calc(env(safe-area-inset-top) + 10px)}
+#scanSheet{padding-top:0}
 .sheet.on{display:flex}
 .panel{background:var(--bg);width:100%;max-width:680px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px 28px;border-top:1px solid var(--line)}
-.panel{max-height:calc(100dvh - env(safe-area-inset-top) - 12px);padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.panel{max-height:100%;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.panel>.ph{position:sticky;top:-18px;z-index:2;background:var(--bg);margin:-18px -16px 6px;padding:18px 16px 8px;border-radius:22px 22px 0 0}
+.panel.full>.ph{position:static;margin:0 0 8px;padding:0;border-radius:0}
 .panel.full{height:100vh;height:100dvh;max-height:none;border-radius:0;display:flex;flex-direction:column;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 14px 0}
 .scph{flex:none;margin-bottom:8px}
 .scbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
