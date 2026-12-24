@@ -108,7 +108,7 @@ h1 b{font-weight:700}
 .tbl .bad{color:var(--bad)}
 .tbl .sam{color:var(--sam);font-weight:600}
 .tbl .ex td{padding-top:0;font-size:12px;color:var(--mute);white-space:normal}
-.acts{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:26px 12px 18px;z-index:3}
+.acts{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:26px 12px calc(18px + env(safe-area-inset-bottom));z-index:3}
 .acts>div{max-width:680px;margin:0 auto;display:flex;gap:8px}
 .acts button{flex:1;height:54px;border-radius:16px;font-weight:700;font-size:15px}
 .a1{background:var(--pink);color:#fff}.a2{background:var(--sky);color:#0a2540}.a3{background:var(--card);border:1px solid var(--line)}
@@ -171,7 +171,7 @@ h1 b{font-weight:700}
 </div>
 
 <style>
-.toast{position:fixed;left:12px;right:12px;bottom:92px;max-width:520px;margin:0 auto;background:#0b1b2e;color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;z-index:9;box-shadow:0 8px 24px #0007;transform:translateY(40px);opacity:0;visibility:hidden;pointer-events:none;transition:transform .2s,opacity .2s,visibility .2s}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;background:#0b1b2e;color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;z-index:9;box-shadow:0 8px 24px #0007;transform:translateY(40px);opacity:0;visibility:hidden;pointer-events:none;transition:transform .2s,opacity .2s,visibility .2s}
 .toast.on{transform:none;opacity:1;visibility:visible;pointer-events:auto}
 .toast span{flex:1;font-size:14px}
 .toast button{min-height:40px;padding:0 14px;border-radius:10px;background:var(--pink);color:#fff;font-weight:700}
@@ -182,7 +182,14 @@ h1 b{font-weight:700}
 .sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:5}
 .sheet.on{display:flex}
 .panel{background:var(--bg);width:100%;max-width:680px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px 28px;border-top:1px solid var(--line)}
-.panel.full{max-height:100vh;height:100vh;border-radius:0}
+.panel{max-height:calc(100dvh - env(safe-area-inset-top) - 12px);padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.panel.full{height:100vh;height:100dvh;max-height:none;border-radius:0;display:flex;flex-direction:column;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 14px 0}
+.scph{flex:none;margin-bottom:8px}
+.scbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.scbtns{margin-top:10px}.scbtns .btn{min-height:48px;font-size:15px}
+.chips.one{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:8px;padding-bottom:2px}
+.chips.one .chip{flex:none;min-height:40px}
+.hearts.one .chip{min-width:44px;font-size:20px;padding:0 6px}
 .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
 .ph h3{margin:0;font-size:1.3em;font-weight:600}
 .x{width:44px;height:44px;flex:none;font-size:20px;border-radius:50%;background:var(--card);border:1px solid var(--line)}
@@ -278,7 +285,7 @@ select.ein{width:160px}
 </div>
 
 <style>
-.camwrap{position:relative;background:#000;border-radius:14px;overflow:hidden;margin-top:10px;aspect-ratio:4/3}
+.camwrap{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;max-height:42dvh;width:100%}
 .camwrap video{width:100%;height:100%;object-fit:cover;display:block}
 .guide{position:absolute;left:6%;right:6%;top:30%;height:40%;border:3px solid var(--pink);border-radius:10px;box-shadow:0 0 0 999px #0006}
 .flash{position:absolute;inset:0;background:var(--ok);opacity:0;transition:opacity .25s;pointer-events:none}
@@ -292,26 +299,28 @@ select.ein{width:160px}
 </style>
 <div class="sheet" id="scanSheet" role="dialog" aria-modal="true" aria-labelledby="scTitle">
   <div class="panel full">
-    <div class="ph"><h3 id="scTitle">Скан подряд</h3><button class="x" id="scClose" aria-label="Закрыть">✕</button></div>
-    <div id="scPreset">
-      <div class="hint">Эти данные получат все новые строки:</div>
-      <input class="fld" id="pModel" list="mList" autocomplete="off" placeholder="Модель, например 17pro">
-      <div class="chips" id="pMem" style="margin-top:8px"></div>
-      <div class="chips hearts" id="pColor" style="margin-top:8px"></div>
+    <div class="ph scph"><h3 id="scTitle">Скан подряд</h3><button class="x" id="scClose" aria-label="Закрыть">✕</button></div>
+    <div class="scbody" id="scBody">
+      <div id="scRecv" hidden>
+        <div class="rbig" id="rcProg">0 из 0</div>
+        <div class="prog"><i id="rcBar"></i></div>
+      </div>
+      <div class="camwrap" id="camBox" hidden><video id="vid" playsinline muted autoplay></video><div class="guide"></div><div class="flash" id="flash"></div></div>
+      <div class="btns scbtns">
+        <button class="btn" id="camOn">🎥 Камера подряд</button>
+        <button class="btn alt" id="camPhoto">📷 Фото коробки</button>
+      </div>
+      <input type="file" id="cam2" accept="image/*" capture="environment" hidden>
+      <div class="hint" id="scHint">Наведите рамку на штрих-код IMEI — строка добавится сама, со звуком.</div>
+      <div id="scPreset">
+        <div class="hint">Эти данные получат все новые строки:</div>
+        <input class="fld" id="pModel" list="mList" autocomplete="off" placeholder="Модель, например 17pro">
+        <div class="chips one" id="pMem"></div>
+        <div class="chips hearts one" id="pColor"></div>
+      </div>
+      <div class="log" id="scLog"></div>
+      <div id="rcMiss"></div>
     </div>
-    <div id="scRecv" hidden>
-      <div class="rbig" id="rcProg">0 из 0</div>
-      <div class="prog"><i id="rcBar"></i></div>
-    </div>
-    <div class="camwrap" id="camBox" hidden><video id="vid" playsinline muted autoplay></video><div class="guide"></div><div class="flash" id="flash"></div></div>
-    <div class="btns">
-      <button class="btn" id="camOn">🎥 Камера подряд</button>
-      <button class="btn alt" id="camPhoto">📷 Фото коробки</button>
-    </div>
-    <input type="file" id="cam2" accept="image/*" capture="environment" hidden>
-    <div class="hint" id="scHint">Наведите рамку на штрих-код IMEI — строка добавится сама, со звуком.</div>
-    <div class="log" id="scLog"></div>
-    <div id="rcMiss"></div>
   </div>
 </div>
 
@@ -715,7 +724,7 @@ function openScan(mode){
     mode==="one"?"Наведите рамку на штрих-код коробки или на цифры IMEI на экране телефона (*#06#).":"Наведите рамку на штрих-код или экран *#06# — строка добавится сама, со звуком.";
   if(mode==="add"){const l=docRows(cur).slice(-1)[0];preset={model:l?.model||"",mem:l?.mem||"",color:""};lists();$("pModel").value=preset.model;chips("pMem",S.mems,preset.mem,"mem");chips("pColor",COLORS,preset.color,"color")}
   else if(mode==="recv")renderRecv();
-  $("scanSheet").classList.add("on");loadZX().catch(()=>{});ocrInit();
+  $("scanSheet").classList.add("on");$("scBody").scrollTop=0;loadZX().catch(()=>{});ocrInit();
 }
 $("scanAdd").addEventListener("click",()=>openScan("add"));
 $("recvBtn").addEventListener("click",()=>openScan("recv"));
@@ -728,7 +737,7 @@ async function camStart(){
   unlockAudio();if(stream)return true;
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false})}
   catch(e){stream=null;$("scHint").className="hint bad";$("scHint").textContent="Камера здесь недоступна — нажмите «"+$("camPhoto").textContent+"». Живая камера работает в версии для Safari.";return false}
-  const v=$("vid");v.srcObject=stream;$("camBox").hidden=false;$("camOn").textContent="⏹ Остановить камеру";
+  const v=$("vid");v.srcObject=stream;$("camBox").hidden=false;$("scBody").scrollTop=0;$("camOn").textContent="⏹ Остановить";
   try{await v.play()}catch(e){}
   try{await loadZX()}catch(e){$("scHint").className="hint bad";$("scHint").textContent="Не удалось загрузить сканер — проверьте интернет";return false}
   loop();return true;
